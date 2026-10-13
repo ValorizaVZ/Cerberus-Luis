@@ -1068,6 +1068,13 @@ body.pres #app{margin-top:34px}
           </div>
         </div>
 
+        <!-- FATURAMENTO MENSAL -->
+        <div class="panel mb14">
+          <div class="ph2" style="padding-bottom:11px"><span class="pt2">Faturamento Mensal</span><button class="btn btn-p btn-sm editor-only" onclick="openFatMo()">+ Lançar faturamento</button></div>
+          <div id="fatEmpty" class="empty" style="display:none;padding:20px"><div class="et">Nenhum faturamento lançado</div><div class="es">Clique em "Lançar faturamento" para registrar mês a mês.</div></div>
+          <div id="fatList"></div>
+        </div>
+
         <!-- TIPOS DE RECEBIMENTO -->
         <div class="panel">
           <div class="ph2" style="padding-bottom:11px"><span class="pt2">Tipos de Recebimento</span><button class="btn btn-p btn-sm" onclick="openTypeMo()">+ Novo tipo</button></div>
@@ -1261,6 +1268,12 @@ body.pres #app{margin-top:34px}
   <div class="fg"><div class="ff"><label class="fl">Mês/Ano *</label><input type="month" class="fi" id="fBlM"></div><div class="ff"><label class="fl">Saldo (R$) *</label><input type="number" class="fi" id="fBlV" step="0.01" placeholder="0.00"></div></div>
   <div class="ff"><label class="fl">Observação</label><input class="fi" id="fBlO" placeholder="Opcional"></div>
 </div><div class="mf"><button class="btn btn-g" onclick="cMo('mBal')">Cancelar</button><button class="btn btn-p" onclick="saveBal()">Registrar</button></div></div></div>
+<div class="ov" id="mFat"><div class="modal"><div class="mh"><div class="mt">Registrar Faturamento</div><button class="mx" onclick="cMo('mFat')">✕</button></div>
+<div class="mb">
+  <div class="fg"><div class="ff"><label class="fl">Mês/Ano *</label><input type="month" class="fi" id="fFatM"></div><div class="ff"><label class="fl">Faturamento (R$) *</label><input type="number" class="fi" id="fFatV" step="0.01" placeholder="0.00"></div></div>
+  <div class="ff"><label class="fl">Observação</label><input class="fi" id="fFatO" placeholder="Opcional"></div>
+</div><div class="mf"><button class="btn btn-g" onclick="cMo('mFat')">Cancelar</button><button class="btn btn-p" onclick="saveFat()">Registrar</button></div></div></div>
+
 
 <div class="ov" id="mPrev"><div class="modal ml"><div class="mh"><div class="mt" id="prevTtl">Prévia</div><button class="mx" onclick="cMo('mPrev')">✕</button></div>
 <div class="mb">
@@ -2578,14 +2591,17 @@ function renderDashHistTable(){
         '<span id="dashHistSub" style="font-size:11px;color:var(--t3);margin-left:8px"></span>'+
       '</div>'+
       '<div style="overflow-x:auto">'+
-        '<table style="width:100%;border-collapse:collapse;font-size:12px;min-width:760px">'+
+        '<table style="width:100%;border-collapse:collapse;font-size:12px;min-width:920px">'+
           '<thead><tr style="border-bottom:2px solid var(--border)">'+
             '<th style="padding:8px 14px;text-align:left;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--t3)">Mês / Ano</th>'+
+            '<th style="padding:8px 14px;text-align:right;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--t3)">Faturamento Mensal</th>'+
             '<th style="padding:8px 14px;text-align:right;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--t3)">Receita Total</th>'+
             '<th style="padding:8px 14px;text-align:right;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--t3)">Desp. Operacional</th>'+
             '<th style="padding:8px 14px;text-align:right;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--t3)">Resultado Op. R$</th>'+
             '<th style="padding:8px 14px;text-align:right;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--t3)">Margem %</th>'+
             '<th style="padding:8px 14px;text-align:right;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--t3)">Retirada de Lucro</th>'+
+            '<th style="padding:8px 14px;text-align:right;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--t3)">Resultado Final</th>'+
+            '<th style="padding:8px 14px;text-align:right;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--t3)">Margem Final %</th>'+
             '<th style="padding:8px 14px;text-align:right;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--t3)">Saldo Bancário</th>'+
           '</tr></thead>'+
           '<tbody id="dashHistBody"></tbody>'+
@@ -2600,7 +2616,7 @@ function renderDashHistTable(){
   // Pegar todos os YMs disponíveis, ordenar cronologicamente
   var yms = Object.keys(CACHE.revenues||{}).concat(Object.keys(CACHE.expenses||{}));
   yms = [...new Set(yms)].sort();
-  if(!yms.length){ body.innerHTML='<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--t4)">Sem dados</td></tr>'; return; }
+  if(!yms.length){ body.innerHTML='<tr><td colspan="10" style="text-align:center;padding:24px;color:var(--t4)">Sem dados</td></tr>'; return; }
 
   // Filtrar pelo ano do mês selecionado no Fechamento Mensal
   var ano = ymOf(S.month).split('-')[0];
@@ -2611,7 +2627,7 @@ function renderDashHistTable(){
 
   var bls = getBls();
   var rows = '';
-  var totRec=0, totDesp=0, totRes=0, totRet=0;
+  var totRec=0, totDesp=0, totRes=0, totRet=0, totFat=0, totResF=0;
 
   ymsAno.forEach(function(ym){
     var d   = calcDRE(ym);
@@ -2626,13 +2642,23 @@ function renderDashHistTable(){
     totRes  += d.opR;
     totRet  += ret;
 
+    var fatM = getFat(ym); var fatV = fatM ? +fatM.value : null;
+    totFat += (fatV||0);
+    var resF = d.opR - ret; // Resultado Final = Resultado Op. − Retirada de Lucro
+    var mgF  = d.tv > 0 ? (resF/d.tv*100) : 0;
+    var corResF = resF >= 0 ? 'var(--green)' : 'var(--red)';
+    var corMgF  = mgF >= 0 ? 'var(--green)' : 'var(--red)';
+    totResF += resF;
     rows += '<tr style="border-bottom:1px solid var(--border)">' +
       '<td style="padding:9px 14px;font-weight:600;white-space:nowrap">' + fmtYM(ym) + '</td>' +
+      '<td style="padding:9px 14px;text-align:right;font-family:var(--mono);color:var(--t2)">' + (fatV!==null ? R$(fatV) : '—') + '</td>' +
       '<td style="padding:9px 14px;text-align:right;font-family:var(--mono)">' + R$(d.tv) + '</td>' +
       '<td style="padding:9px 14px;text-align:right;font-family:var(--mono);color:var(--red)">' + R$(d.te) + '</td>' +
       '<td style="padding:9px 14px;text-align:right;font-family:var(--mono);color:'+corRes+';font-weight:700">' + R$(d.opR) + '</td>' +
       '<td style="padding:9px 14px;text-align:right;font-family:var(--mono);color:'+corMg+';font-weight:600">' + (d.tv>0 ? mg.toFixed(1)+'%' : '—') + '</td>' +
       '<td style="padding:9px 14px;text-align:right;font-family:var(--mono);color:var(--t2)">' + (ret > 0 ? R$(ret) : '—') + '</td>' +
+      '<td style="padding:9px 14px;text-align:right;font-family:var(--mono);color:'+corResF+';font-weight:700">' + R$(resF) + '</td>' +
+      '<td style="padding:9px 14px;text-align:right;font-family:var(--mono);color:'+corMgF+';font-weight:600">' + (d.tv>0 ? mgF.toFixed(1)+'%' : '—') + '</td>' +
       '<td style="padding:9px 14px;text-align:right;font-family:var(--mono);font-weight:600">' + (bal !== null ? R$(bal) : '—') + '</td>' +
     '</tr>';
   });
@@ -2642,11 +2668,14 @@ function renderDashHistTable(){
   var corTotRes = totRes >= 0 ? 'var(--green)' : 'var(--red)';
   rows += '<tr style="border-top:2px solid var(--border);background:var(--bg)">' +
     '<td style="padding:9px 14px;font-weight:800;font-size:11px;color:var(--t3);letter-spacing:.04em;text-transform:uppercase">Total ' + ano + '</td>' +
+    '<td style="padding:9px 14px;text-align:right;font-family:var(--mono);font-weight:700;color:var(--t2)">' + (totFat>0 ? R$(totFat) : '—') + '</td>' +
     '<td style="padding:9px 14px;text-align:right;font-family:var(--mono);font-weight:700">' + R$(totRec) + '</td>' +
     '<td style="padding:9px 14px;text-align:right;font-family:var(--mono);font-weight:700;color:var(--red)">' + R$(totDesp) + '</td>' +
     '<td style="padding:9px 14px;text-align:right;font-family:var(--mono);font-weight:800;color:'+corTotRes+'">' + R$(totRes) + '</td>' +
     '<td style="padding:9px 14px;text-align:right;font-family:var(--mono);font-weight:700;color:'+corTotRes+'">' + (totRec>0 ? totMg.toFixed(1)+'%' : '—') + '</td>' +
     '<td style="padding:9px 14px;text-align:right;font-family:var(--mono);font-weight:700;color:var(--t2)">' + (totRet>0 ? R$(totRet) : '—') + '</td>' +
+    '<td style="padding:9px 14px;text-align:right;font-family:var(--mono);font-weight:800;color:'+(totResF>=0?'var(--green)':'var(--red)')+'">' + R$(totResF) + '</td>' +
+    '<td style="padding:9px 14px;text-align:right;font-family:var(--mono);font-weight:700;color:'+(totResF>=0?'var(--green)':'var(--red)')+'">' + (totRec>0 ? (totResF/totRec*100).toFixed(1)+'%' : '—') + '</td>' +
     '<td style="padding:9px 14px;text-align:right;font-family:var(--mono);font-weight:700">—</td>' +
   '</tr>';
 
@@ -5450,6 +5479,7 @@ function saveCfg(){
   saveLocalCache();
   queueWrite('settings',rows);
   document.getElementById('btnSaveCfg').style.display='none';
+  renderFatList();
   toast('Configurações salvas!');
   // Atualiza nome na sidebar se mudou
   const nome=CACHE.settings['__name__']||CFG.name;
@@ -5657,6 +5687,76 @@ function exitEditorMode(expired){
   if(expired) toast('Sessão expirada. Modo visualização ativado.','info');
   else        toast('Modo Editor encerrado.');
 }
+
+
+// ═══════════════════════════════════════════════════════════════════
+//  FATURAMENTO MENSAL
+//  Guardado em CACHE.settings['__faturamento__YYYY-MM'] = JSON {value, obs}
+// ═══════════════════════════════════════════════════════════════════
+function getFat(ym){
+  try{
+    var raw=CACHE.settings['__faturamento__'+ym];
+    if(raw){var p=JSON.parse(raw); if(p&&typeof p==='object') return p;}
+  }catch(e){}
+  return null;
+}
+function getAllFat(){
+  var out={};
+  Object.keys(CACHE.settings||{}).forEach(function(k){
+    if(k.indexOf('__faturamento__')===0){
+      var ym=k.replace('__faturamento__','');
+      try{var p=JSON.parse(CACHE.settings[k]); if(p&&typeof p==='object') out[ym]=p;}catch(e){}
+    }
+  });
+  return out;
+}
+function openFatMo(){
+  if(!window._editorToken){toast('Ative o Modo Editor em Configurações para editar.','info');return;}
+  var ym=ymOf(S.month);
+  document.getElementById('fFatM').value=ym;
+  var f=getFat(ym);
+  document.getElementById('fFatV').value=f?f.value:'';
+  document.getElementById('fFatO').value=f?(f.obs||''):'';
+  oMo('mFat');
+}
+function saveFat(){
+  if(!window._editorToken){toast('Ative o Modo Editor em Configurações para editar.','info');return;}
+  var ym=document.getElementById('fFatM').value;
+  var vl=parseFloat(document.getElementById('fFatV').value);
+  if(!ym||isNaN(vl)){toast('Preencha os campos.','warn');return;}
+  var ymClean=String(ym).slice(0,7);
+  var entry={value:vl, obs:clean(document.getElementById('fFatO').value), _upd:Date.now()};
+  CACHE.settings['__faturamento__'+ymClean]=JSON.stringify(entry);
+  saveLocalCache();
+  queueWrite('settings',[{key:'__faturamento__'+ymClean, value:JSON.stringify(entry)}]);
+  cMo('mFat');toast('Faturamento registrado.');
+  renderFatList();renderDash();
+}
+function delFat(ym){
+  if(!window._editorToken){toast('Ative o Modo Editor em Configurações para editar.','info');return;}
+  confDel('Remover este faturamento?',function(){
+    delete CACHE.settings['__faturamento__'+ym];
+    saveLocalCache();
+    queueWrite('settings',[{key:'__faturamento__'+ym, value:''}]);
+    renderFatList();renderDash();toast('Removido.','info');
+  });
+}
+function renderFatList(){
+  var all=getAllFat();
+  var entries=Object.entries(all).sort(function(a,b){return a[0].localeCompare(b[0]);});
+  var list=document.getElementById('fatList');
+  var empty=document.getElementById('fatEmpty');
+  if(!list) return;
+  if(!entries.length){ list.innerHTML=''; if(empty)empty.style.display='block'; return; }
+  if(empty)empty.style.display='none';
+  list.innerHTML=entries.map(function(e){
+    var ym=e[0], v=e[1];
+    return '<div class="bi"><div><div class="bm">'+fmtYM(ym)+'</div>'+(v.obs?'<div class="bo">'+v.obs+'</div>':'')+'</div>'+
+      '<div style="display:flex;align-items:center;gap:6px"><span class="bv2">'+R$(+v.value)+'</span>'+
+      '<button class="bico editor-only" onclick="delFat(\''+ym+'\')">'+TSVG+'</button></div></div>';
+  }).join('');
+}
+
 
 function enterPres(){
   document.body.classList.add('pres');
@@ -6698,7 +6798,10 @@ function maTC(s){
 function maPDT(s){if(!s)return null;var p=String(s).trim().split('/');return p.length===3?new Date(+p[2],+p[1]-1,+p[0]):null;}
 function maFindCol(keys,terms){
   function n(s){return String(s||'').toLowerCase().replace(/[áàãâä]/g,'a').replace(/[éèêë]/g,'e').replace(/[íìîï]/g,'i').replace(/[óòõôö]/g,'o').replace(/[úùûü]/g,'u').replace(/[ç]/g,'c').replace(/\s+/g,' ').trim();}
-  for(var t=0;t<terms.length;t++){var term=n(terms[t]);for(var i=0;i<keys.length;i++){var k=n(keys[i]);if(k===term||k.indexOf(term)>=0)return keys[i];}}
+  // 1ª passada: match EXATO (evita pegar "ID Cliente" quando se busca "id")
+  for(var t=0;t<terms.length;t++){var term=n(terms[t]);for(var i=0;i<keys.length;i++){if(n(keys[i])===term)return keys[i];}}
+  // 2ª passada: match por substring (fallback)
+  for(var t2=0;t2<terms.length;t2++){var term2=n(terms[t2]);for(var j=0;j<keys.length;j++){if(n(keys[j]).indexOf(term2)>=0)return keys[j];}}
   return null;
 }
 function maHJ(){return new Date(new Date().toDateString());}
@@ -7009,7 +7112,7 @@ function maProcFile(rows,fname,tipo){
   if(result)maShowPreview(result,fname,tipo);
 }
 function maProcReceived(rows,keys,fname){
-  var kId=maFindCol(keys,['id da cobrança','id da cobranca']),kSt=maFindCol(keys,['status']),kVl=maFindCol(keys,['valor recebido']),kQt=maFindCol(keys,['quitação','quitacao']),kNm=maFindCol(keys,['nome fantasia cliente','nome fantasia']),kRz=maFindCol(keys,['razão social cliente','razao social']),kCt=maFindCol(keys,['conta']);
+  var kId=maFindCol(keys,['id da cobrança','id da cobranca','id']),kSt=maFindCol(keys,['status']),kVl=maFindCol(keys,['valor recebido']),kQt=maFindCol(keys,['quitação','quitacao']),kNm=maFindCol(keys,['nome fantasia cliente','nome fantasia']),kRz=maFindCol(keys,['razão social cliente','razao social']),kCt=maFindCol(keys,['conta']);
   var novos=[],ignorados=[];
   rows.forEach(function(row){
     var st=String(kSt?row[kSt]:'').trim().toLowerCase();
@@ -7021,7 +7124,7 @@ function maProcReceived(rows,keys,fname){
   return {tipo:'received',novos:novos,ignorados:ignorados,fname:fname};
 }
 function maProcReceivables(rows,keys,fname){
-  var kId=maFindCol(keys,['id da cobrança','id da cobranca']),kSt=maFindCol(keys,['status']),kVl=maFindCol(keys,['valor atual','valor']),kVn=maFindCol(keys,['vencimento']),kNm=maFindCol(keys,['nome fantasia cliente','nome fantasia']),kRz=maFindCol(keys,['razão social cliente','razao social']);
+  var kId=maFindCol(keys,['id da cobrança','id da cobranca','id']),kSt=maFindCol(keys,['status']),kVl=maFindCol(keys,['valor atual','valor']),kVn=maFindCol(keys,['vencimento']),kNm=maFindCol(keys,['nome fantasia cliente','nome fantasia']),kRz=maFindCol(keys,['razão social cliente','razao social']);
   var hj=maHJ(),novos=[],ignorados=[];
   rows.forEach(function(row){
     var st=String(kSt?row[kSt]:'').trim();
